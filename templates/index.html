@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLI - aqui é Ferrovia | Mural Digital TV</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        vli: {
+                            blue: '#4D7CC2',      // Azul principal (fundo da marca)
+                            dark: '#365C94',      // Azul escuro para barras e contrastes
+                            deep: '#284673',      // Azul profundo para hover e fundo TV
+                            orange: '#F07D26',    // Laranja destaque (ponto do 'i' invertido)
+                            'orange-hover': '#D96B1A', // Laranja hover
+                            light: '#EBF1F9',     // Azul claro suave
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos customizados para transições suaves na TV */
+        * {
+            box-sizing: border-box;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #284673;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+
+        /* Transição de Slides */
+        .slide-container {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transform: scale(1.02);
+            transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1), transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .slide-container.active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+            z-index: 2;
+        }
+
+        /* Controles flutuantes aparecem no hover */
+        .tv-overlay-controls {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        #tv-stage:hover .tv-overlay-controls,
+        .tv-overlay-controls.force-show {
+            opacity: 1;
+        }
+
+        /* Barra de rolagem discreta para o painel Admin */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4D7CC2;
+        }
+
+        /* Animação sutil de fundo para slides institucionais */
+        @keyframes slowPulse {
+            0%, 100% { opacity: 0.12; transform: scale(1); }
+            50% { opacity: 0.22; transform: scale(1.04); }
+        }
+        .bg-rail-pattern {
+            background-image: radial-gradient(#F07D26 1px, transparent 1px), radial-gradient(#ffffff 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            animation: slowPulse 12s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-vli-deep text-white">
+
+    <!-- ============================================================ -->
+    <!-- TELA 1: MODO TV / EXIBIÇÃO (PÚBLICO, SEM SENHA)              -->
+    <!-- ============================================================ -->
+    <div id="tv-stage" class="relative w-full h-full overflow-hidden bg-vli-deep">
+
+        <!-- Área onde os slides são renderizados dinamicamente -->
+        <div id="slides-wrapper" class="relative w-full h-full">
+            <!-- Estado de carregamento inicial -->
+            <div class="w-full h-full flex flex-col items-center justify-center bg-vli-blue p-8 text-center">
+                <!-- Logo VLI Oficial (VL!) -->
+                <div class="mb-6 animate-pulse">
+                    <svg class="w-48 md:w-64 h-auto" viewBox="0 0 185 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- V -->
+                        <path d="M12 12L36 68H50L74 12H58L43 49L28 12H12Z" fill="#FFFFFF"/>
+                        <!-- L -->
+                        <path d="M84 12H100V54H132V68H84V12Z" fill="#FFFFFF"/>
+                        <!-- Exclamação invertida (!): haste vertical superior + ponto laranja inferior -->
+                        <rect x="142" y="12" width="16" height="36" rx="2" fill="#FFFFFF"/>
+                        <circle cx="150" cy="60" r="8.5" fill="#F07D26"/>
+                    </svg>
+                </div>
+                <p class="text-white text-xl font-bold tracking-tight">Operação Tração Araguari</p>
+                <p class="text-white/85 text-sm font-medium mt-1">Conectando ao mural digital...</p>
+            </div>
+        </div>
+
+        <!-- Barra de Progresso no Rodapé -->
+        <div class="absolute bottom-0 left-0 w-full h-1.5 bg-white/15 z-30">
+            <div id="progress-bar" class="h-full bg-vli-orange transition-none" style="width: 0%;"></div>
+        </div>
+
+        <!-- Cabeçalho Discreto Flutuante (Aparece no hover) -->
+        <div class="tv-overlay-controls absolute top-0 left-0 w-full p-4 md:p-6 flex items-center justify-between bg-gradient-to-b from-black/60 via-black/25 to-transparent z-40">
+            <!-- Mini Logo VLI (VL!) + Operação Tração Araguari -->
+            <div class="flex items-center gap-3.5 bg-vli-dark/90 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 shadow-lg">
+                <svg class="h-8 w-auto shrink-0" viewBox="0 0 175 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 12L36 68H50L74 12H58L43 49L28 12H12Z" fill="#FFFFFF"/>
+                    <path d="M84 12H100V54H132V68H84V12Z" fill="#FFFFFF"/>
+                    <rect x="142" y="12" width="16" height="36" rx="2" fill="#FFFFFF"/>
+                    <circle cx="150" cy="60" r="8.5" fill="#F07D26"/>
+                </svg>
+                <div class="h-7 w-px bg-white/25"></div>
+                <div class="flex flex-col leading-tight">
+                    <span class="text-sm md:text-base font-extrabold tracking-tight text-white">
+                        Operação Tração Araguari
+                    </span>
+                    <span class="text-[11px] font-bold tracking-wide text-white/85">
+                        aqui é <span class="text-vli-orange">Ferrovia</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Botões do Topo Direito -->
+            <div class="flex items-center gap-2 md:gap-3">
+                <button id="btn-fullscreen" title="Tela Cheia (Fullscreen)" class="flex items-center gap-2 bg-vli-dark/90 hover:bg-vli-deep text-white px-4 py-2.5 rounded-full border border-white/20 backdrop-blur-md shadow-lg transition-all text-sm font-medium cursor-pointer">
+                    <i data-lucide="maximize" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Tela Cheia</span>
+                </button>
+                <button id="btn-open-admin" title="Configurações / Admin" class="flex items-center gap-2 bg-vli-orange hover:bg-vli-orange-hover text-white px-4 py-2.5 rounded-full shadow-lg transition-all text-sm font-bold cursor-pointer">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>Admin</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Botões Discretos Flutuantes de Navegação no Rodapé (Aparece no hover) -->
+        <div class="tv-overlay-controls absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-vli-dark/90 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/20 shadow-2xl z-40">
+            <button id="btn-prev" title="Anterior" class="p-2 hover:bg-white/15 rounded-full transition-colors cursor-pointer">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-play-pause" title="Pausar / Retomar" class="p-2 bg-vli-orange hover:bg-vli-orange-hover rounded-full transition-colors cursor-pointer">
+                <i id="icon-play-pause" data-lucide="pause" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-next" title="Próximo" class="p-2 hover:bg-white/15 rounded-full transition-colors cursor-pointer">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+            <div class="h-5 w-px bg-white/20 mx-1"></div>
+            <div class="text-xs md:text-sm font-semibold text-white/90 min-w-[120px] max-w-[260px] truncate" id="current-slide-title">
+                Carregando...
+            </div>
+            <span id="current-slide-counter" class="text-xs bg-white/15 px-2.5 py-1 rounded-full font-mono text-white/90">
+                0/0
+            </span>
+            <span id="current-slide-timer" class="text-xs bg-vli-blue px-2.5 py-1 rounded-full font-mono text-white">
+                00s
+            </span>
+        </div>
+
+        <!-- Badge Discreto de Admin sempre acessível no canto inferior direito -->
+        <button id="btn-fab-admin" title="Abrir Admin" class="fixed bottom-4 right-4 z-30 opacity-30 hover:opacity-100 bg-vli-dark/80 hover:bg-vli-orange text-white p-2.5 rounded-full border border-white/20 backdrop-blur-sm transition-all shadow-lg cursor-pointer">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+        </button>
+
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODAL DE SENHA ADMIN                                         -->
+    <!-- ============================================================ -->
+    <div id="modal-password" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+        <div class="bg-white text-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 animate-[fadeIn_0.2s_ease-out]">
+            <!-- Topo Azul VLI -->
+            <div class="bg-gradient-to-r from-vli-dark to-vli-blue p-6 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-vli-orange p-2.5 rounded-xl shadow-md">
+                        <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-bold leading-tight">Acesso Administrativo</h2>
+                        <p class="text-xs text-white/80">VLI Mural Digital</p>
+                    </div>
+                </div>
+                <button id="btn-close-password" class="p-1.5 hover:bg-white/15 rounded-lg transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Formulário de Senha -->
+            <form id="form-password" class="p-6 space-y-5">
+                <div>
+                    <label for="input-password" class="block text-sm font-semibold text-slate-700 mb-2">
+                        Digite a senha de administrador:
+                    </label>
+                    <input
+                        type="password"
+                        id="input-password"
+                        placeholder="••••"
+                        autocomplete="off"
+                        required
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-lg tracking-widest transition-all"
+                    >
+                    <p id="password-error" class="hidden text-sm text-red-600 font-medium mt-2 flex items-center gap-1.5">
+                        <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                        Senha incorreta. Tente novamente.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-3 pt-2">
+                    <button type="button" id="btn-cancel-password" class="flex-1 py-3 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-colors cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-vli-blue hover:bg-vli-dark text-white font-bold shadow-md transition-colors cursor-pointer">
+                        Entrar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- PAINEL ADMIN / GERENCIAMENTO DE PLAYLIST                     -->
+    <!-- ============================================================ -->
+    <div id="admin-panel" class="fixed inset-0 bg-slate-100 text-slate-800 z-50 hidden flex-col">
+
+        <!-- Header Admin -->
+        <header class="bg-vli-blue border-b border-vli-dark text-white shadow-lg shrink-0">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <!-- Logo VLI Oficial (VL!) -->
+                    <svg class="h-10 w-auto shrink-0" viewBox="0 0 175 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 12L36 68H50L74 12H58L43 49L28 12H12Z" fill="#FFFFFF"/>
+                        <path d="M84 12H100V54H132V68H84V12Z" fill="#FFFFFF"/>
+                        <rect x="142" y="12" width="16" height="36" rx="2" fill="#FFFFFF"/>
+                        <circle cx="150" cy="60" r="8.5" fill="#F07D26"/>
+                    </svg>
+                    <div class="border-l border-white/30 pl-4">
+                        <h1 class="text-lg sm:text-xl font-extrabold leading-tight tracking-tight">Operação Tração Araguari</h1>
+                        <p class="text-xs text-white/90 flex items-center gap-1.5 mt-0.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-300 inline-block animate-pulse"></span>
+                            aqui é <span class="text-vli-orange font-bold">Ferrovia</span> • Painel de Gerenciamento
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button id="btn-logout-admin" class="flex items-center gap-2 bg-vli-dark/70 hover:bg-vli-dark text-white px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-colors cursor-pointer">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Sair / Bloquear</span>
+                    </button>
+                    <button id="btn-back-to-tv" class="flex items-center gap-2 bg-vli-orange hover:bg-vli-orange-hover text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-colors cursor-pointer">
+                        <i data-lucide="tv" class="w-4 h-4"></i>
+                        <span>Voltar para TV</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Conteúdo Principal do Admin -->
+        <main class="flex-1 overflow-y-auto">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Coluna Esquerda: Formulário Adicionar / Editar Item -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden sticky top-6">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                            <h2 id="form-title" class="text-base font-bold text-vli-dark flex items-center gap-2">
+                                <i data-lucide="plus-circle" class="w-5 h-5 text-vli-orange"></i>
+                                Adicionar Novo Conteúdo
+                            </h2>
+                            <button id="btn-cancel-edit" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+                                Cancelar edição
+                            </button>
+                        </div>
+
+                        <form id="form-item" class="p-6 space-y-4">
+                            <input type="hidden" id="edit-item-id" value="">
+
+                            <div>
+                                <label for="item-title" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    Título / Identificação *
+                                </label>
+                                <input
+                                    type="text"
+                                    id="item-title"
+                                    required
+                                    placeholder="Ex: Indicadores de Segurança, Mural de Avisos..."
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm transition-all"
+                                >
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="item-type" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                        Tipo de Mídia *
+                                    </label>
+                                    <select
+                                        id="item-type"
+                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm bg-white transition-all"
+                                    >
+                                        <option value="site">🌐 Site (URL)</option>
+                                        <option value="image">🖼️ Imagem (URL)</option>
+                                        <option value="video">🎬 Vídeo (MP4 / YouTube)</option>
+                                        <option value="document">📄 Documento (PDF / Google Docs)</option>
+                                        <option value="welcome">🚂 Slide Institucional VLI</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label for="item-duration" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                        Tempo (segundos) *
+                                    </label>
+                                    <input
+                                        type="number"
+                                        id="item-duration"
+                                        min="5"
+                                        max="3600"
+                                        value="60"
+                                        required
+                                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm transition-all"
+                                    >
+                                </div>
+                            </div>
+
+                            <div id="url-field-group">
+                                <label for="item-url" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    URL do Conteúdo *
+                                </label>
+                                <input
+                                    type="url"
+                                    id="item-url"
+                                    placeholder="https://..."
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm transition-all"
+                                >
+                                <p id="url-hint" class="text-xs text-slate-500 mt-1.5">
+                                    Cole o link completo começando com https://
+                                </p>
+                            </div>
+
+                            <!-- Opção de descrição para Slide Institucional -->
+                            <div id="message-field-group" class="hidden">
+                                <label for="item-message" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    Mensagem Informativa
+                                </label>
+                                <textarea
+                                    id="item-message"
+                                    rows="3"
+                                    placeholder="Digite a mensagem que aparecerá no telão..."
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm transition-all"
+                                ></textarea>
+                            </div>
+
+                            <div class="pt-2">
+                                <button type="submit" id="btn-save-item" class="w-full py-3 px-4 rounded-xl bg-vli-blue hover:bg-vli-dark text-white font-bold shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                    <span id="btn-save-text">Adicionar à Playlist</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Coluna Direita: Lista da Playlist -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                            <div>
+                                <h2 class="text-base font-bold text-vli-dark flex items-center gap-2">
+                                    <i data-lucide="list-video" class="w-5 h-5 text-vli-blue"></i>
+                                    Itens na Playlist da TV
+                                </h2>
+                                <p class="text-xs text-slate-500">A ordem abaixo define a sequência exibida no telão.</p>
+                            </div>
+                            <span id="playlist-count-badge" class="bg-vli-light text-vli-blue font-bold text-xs px-3 py-1.5 rounded-full">
+                                0 itens
+                            </span>
+                        </div>
+
+                        <div id="admin-playlist-container" class="divide-y divide-slate-100">
+                            <!-- Itens serão inseridos aqui via JavaScript -->
+                            <div class="p-8 text-center text-slate-400">
+                                Carregando playlist...
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dica Rápida -->
+                    <div class="bg-vli-light/60 border border-vli-blue/15 rounded-2xl p-4 flex items-start gap-3 text-sm text-vli-dark">
+                        <i data-lucide="info" class="w-5 h-5 text-vli-blue shrink-0 mt-0.5"></i>
+                        <div>
+                            <strong>Dica para TV:</strong> Alguns sites externos (como Google ou bancos) bloqueiam exibição dentro de outros sites por segurança. Prefira páginas institucionais, dashboards (Power BI/Looker), links do YouTube, imagens diretas ou PDFs/Google Slides publicados na web.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Customizado de Confirmação / Notificação (Toast) -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ============================================================ -->
+    <!-- SCRIPT PRINCIPAL (API Flask + SQLite)                        -->
+    <!-- ============================================================ -->
+    {% raw %}
+    <script>
+        // Inicialização de ícones Lucide
+        lucide.createIcons();
+
+        // ============================================================
+        // CONFIGURAÇÃO
+        // ============================================================
+        const POLL_INTERVAL_MS = 10000; // TV verifica alterações no banco a cada 10s
+
+        let playlist = [];
+        let activeSlides = [];
+        let currentSlideIndex = 0;
+        let isPaused = false;
+        let isAdminAuthenticated = false;
+        let elapsedSeconds = 0;
+        let timerInterval = null;
+        let dataVersion = null;
+
+        // Referência dos elementos da interface
+        const slidesWrapper = document.getElementById('slides-wrapper');
+        const progressBar = document.getElementById('progress-bar');
+        const currentSlideTitle = document.getElementById('current-slide-title');
+        const currentSlideCounter = document.getElementById('current-slide-counter');
+        const currentSlideTimer = document.getElementById('current-slide-timer');
+        const iconPlayPause = document.getElementById('icon-play-pause');
+
+        const modalPassword = document.getElementById('modal-password');
+        const formPassword = document.getElementById('form-password');
+        const inputPassword = document.getElementById('input-password');
+        const passwordError = document.getElementById('password-error');
+        const adminPanel = document.getElementById('admin-panel');
+
+        const formItem = document.getElementById('form-item');
+        const editItemId = document.getElementById('edit-item-id');
+        const itemTitle = document.getElementById('item-title');
+        const itemType = document.getElementById('item-type');
+        const itemDuration = document.getElementById('item-duration');
+        const itemUrl = document.getElementById('item-url');
+        const itemMessage = document.getElementById('item-message');
+        const urlFieldGroup = document.getElementById('url-field-group');
+        const messageFieldGroup = document.getElementById('message-field-group');
+        const urlHint = document.getElementById('url-hint');
+        const formTitle = document.getElementById('form-title');
+        const btnSaveText = document.getElementById('btn-save-text');
+        const btnCancelEdit = document.getElementById('btn-cancel-edit');
+        const adminPlaylistContainer = document.getElementById('admin-playlist-container');
+        const playlistCountBadge = document.getElementById('playlist-count-badge');
+
+        // ============================================================
+        // UTILITÁRIOS
+        // ============================================================
+        // Escapa texto antes de inserir no HTML (evita quebrar a página com caracteres especiais)
+        function esc(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        async function api(path, options = {}) {
+            const res = await fetch(path, {
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                ...options,
+            });
+            let data = null;
+            try { data = await res.json(); } catch (_) { /* sem corpo */ }
+            if (!res.ok) {
+                const err = new Error((data && data.error) || `Erro ${res.status}`);
+                err.status = res.status;
+                throw err;
+            }
+            return data;
+        }
+
+        // ============================================================
+        // FUNÇÕES DE NOTIFICAÇÃO (TOAST)
+        // ============================================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-600' : type === 'info' ? 'bg-vli-blue' : 'bg-emerald-600';
+            toast.className = `${bgClass} text-white px-5 py-3 rounded-xl shadow-xl font-semibold text-sm flex items-center gap-2 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${esc(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ============================================================
+        // CONVERSÃO DE URL DO YOUTUBE PARA EMBED
+        // ============================================================
+        function formatYouTubeUrl(url) {
+            try {
+                let videoId = null;
+                if (url.includes('youtube.com/watch?v=')) {
+                    const urlParams = new URLSearchParams(new URL(url).search);
+                    videoId = urlParams.get('v');
+                } else if (url.includes('youtu.be/')) {
+                    videoId = url.split('youtu.be/')[1].split('?')[0];
+                } else if (url.includes('youtube.com/embed/')) {
+                    videoId = url.split('youtube.com/embed/')[1].split('?')[0];
+                } else if (url.includes('youtube.com/shorts/')) {
+                    videoId = url.split('youtube.com/shorts/')[1].split('?')[0];
+                }
+                if (videoId) {
+                    videoId = encodeURIComponent(videoId);
+                    return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&rel=0`;
+                }
+            } catch (e) {
+                console.warn('Erro ao converter URL do YouTube:', e);
+            }
+            return null;
+        }
+
+        // ============================================================
+        // CARREGAMENTO DA PLAYLIST (SQLite via API Flask)
+        // ============================================================
+        async function loadPlaylist(force = false) {
+            try {
+                const data = await api('/api/playlist');
+                if (!force && data.version === dataVersion) return; // nada mudou
+                dataVersion = data.version;
+                playlist = data.items;
+                onPlaylistUpdated();
+            } catch (error) {
+                console.error('Erro ao carregar playlist:', error);
+                if (dataVersion === null) {
+                    showToast('Falha na conexão com o servidor. Tentando novamente...', 'error');
+                }
+            }
+        }
+
+        // Verificação leve: só baixa a playlist inteira se a versão mudou
+        async function pollChanges() {
+            try {
+                const { version } = await api('/api/version');
+                if (version !== dataVersion) await loadPlaylist();
+            } catch (_) { /* servidor fora do ar: tenta de novo no próximo ciclo */ }
+        }
+
+        // ============================================================
+        // ATUALIZAÇÃO DOS SLIDES NA TV E NO PAINEL ADMIN
+        // ============================================================
+        function onPlaylistUpdated() {
+            // Lembra qual item estava na tela para não "pular" quando outro item muda
+            const currentId = activeSlides[currentSlideIndex]?.id;
+            const currentSnapshot = JSON.stringify(activeSlides[currentSlideIndex] || null);
+
+            activeSlides = playlist.filter(item => item.active !== false);
+
+            renderAdminPlaylist();
+
+            if (activeSlides.length === 0) {
+                currentSlideIndex = 0;
+                slidesWrapper.innerHTML = `
+                    <div class="w-full h-full flex flex-col items-center justify-center bg-vli-dark p-8 text-center">
+                        <i data-lucide="tv-2" class="w-16 h-16 text-vli-orange mb-4"></i>
+                        <h2 class="text-2xl font-bold text-white">Nenhum conteúdo ativo</h2>
+                        <p class="text-white/70 mt-2">Acesse o painel Admin para adicionar ou ativar slides.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                currentSlideTitle.textContent = 'Sem itens ativos';
+                currentSlideCounter.textContent = '0/0';
+                currentSlideTimer.textContent = '00s';
+                progressBar.style.width = '0%';
+                stopTimer();
+                return;
+            }
+
+            const newIndex = activeSlides.findIndex(s => s.id === currentId);
+            const hasSlideOnScreen = !!slidesWrapper.querySelector('.slide-container');
+
+            if (newIndex !== -1 && hasSlideOnScreen && JSON.stringify(activeSlides[newIndex]) === currentSnapshot) {
+                // O slide da tela não mudou: só atualiza o contador, sem reiniciar
+                currentSlideIndex = newIndex;
+                currentSlideCounter.textContent = `${currentSlideIndex + 1}/${activeSlides.length}`;
+                if (!timerInterval) startTimer();
+                return;
+            }
+
+            if (newIndex !== -1) {
+                currentSlideIndex = newIndex;
+            } else if (currentSlideIndex >= activeSlides.length) {
+                currentSlideIndex = 0;
+            }
+            renderActiveSlide(currentSlideIndex);
+            startTimer();
+        }
+
+        function createSlideHTML(item) {
+            const url = esc(item.url);
+            const title = esc(item.title);
+
+            if (item.type === 'welcome') {
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+                return `
+                    <div class="relative w-full h-full bg-vli-blue flex flex-col items-center justify-center p-8 md:p-16 text-center overflow-hidden">
+                        <div class="absolute inset-0 bg-rail-pattern pointer-events-none"></div>
+                        <div class="relative z-10 max-w-4xl flex flex-col items-center">
+                            <!-- Logo VLI Oficial (VL!) em destaque -->
+                            <svg class="w-56 md:w-80 h-auto mb-6 drop-shadow-xl" viewBox="0 0 175 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 12L36 68H50L74 12H58L43 49L28 12H12Z" fill="#FFFFFF"/>
+                                <path d="M84 12H100V54H132V68H84V12Z" fill="#FFFFFF"/>
+                                <rect x="142" y="12" width="16" height="36" rx="2" fill="#FFFFFF"/>
+                                <circle cx="150" cy="60" r="8.5" fill="#F07D26"/>
+                            </svg>
+                            <h1 class="text-3xl md:text-5xl font-extrabold text-white tracking-tight mb-2 drop-shadow-sm">
+                                ${title || 'Operação Tração Araguari'}
+                            </h1>
+                            <p class="text-base md:text-lg font-bold tracking-wide text-white/90 mb-6">
+                                aqui é <span class="text-vli-orange">Ferrovia</span>
+                            </p>
+                            <div class="w-24 h-1.5 bg-vli-orange rounded-full mb-8"></div>
+                            <p class="text-xl md:text-2xl text-white/95 leading-relaxed font-medium max-w-3xl">
+                                ${esc(item.message) || 'Acompanhe aqui as informações, comunicados e indicadores da nossa unidade.'}
+                            </p>
+                            <div class="mt-10 bg-vli-dark/60 backdrop-blur-md border border-white/20 px-6 py-2.5 rounded-full text-sm md:text-base font-semibold text-white capitalize">
+                                ${dateStr}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (item.type === 'image') {
+                return `
+                    <div class="w-full h-full bg-vli-deep flex items-center justify-center">
+                        <img src="${url}" alt="${title}" class="w-full h-full object-contain" onerror="this.onerror=null;this.src='https://placehold.co/1920x1080/4D7CC2/FFFFFF?text=Erro+ao+carregar+imagem'">
+                    </div>
+                `;
+            }
+
+            if (item.type === 'video') {
+                const ytEmbed = formatYouTubeUrl(item.url);
+                if (ytEmbed) {
+                    return `
+                        <div class="w-full h-full bg-black">
+                            <iframe src="${esc(ytEmbed)}" class="w-full h-full border-0" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="w-full h-full bg-black flex items-center justify-center">
+                        <video src="${url}" class="w-full h-full object-contain" autoplay muted loop playsinline></video>
+                    </div>
+                `;
+            }
+
+            // site ou document (iframe)
+            return `
+                <div class="w-full h-full bg-white">
+                    <iframe src="${url}" class="w-full h-full border-0 bg-white" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
+                </div>
+            `;
+        }
+
+        function renderActiveSlide(index) {
+            const item = activeSlides[index];
+            if (!item) return;
+
+            const oldSlide = slidesWrapper.querySelector('.slide-container.active');
+            const newSlide = document.createElement('div');
+            newSlide.className = 'slide-container';
+            newSlide.innerHTML = createSlideHTML(item);
+
+            slidesWrapper.appendChild(newSlide);
+
+            // Força reflow para ativar a transição CSS
+            requestAnimationFrame(() => {
+                newSlide.classList.add('active');
+                if (oldSlide) {
+                    oldSlide.classList.remove('active');
+                    setTimeout(() => oldSlide.remove(), 850);
+                }
+                // Remove tela inicial de loading / tela "sem itens"
+                slidesWrapper.querySelectorAll(':scope > :not(.slide-container)').forEach(el => el.remove());
+            });
+
+            currentSlideTitle.textContent = item.title;
+            currentSlideCounter.textContent = `${index + 1}/${activeSlides.length}`;
+            elapsedSeconds = 0;
+            updateProgressUI(Number(item.duration) || 60);
+        }
+
+        function updateProgressUI(duration) {
+            const remaining = Math.max(0, duration - elapsedSeconds);
+            const pct = Math.min(100, (elapsedSeconds / duration) * 100);
+            progressBar.style.width = `${pct}%`;
+            currentSlideTimer.textContent = `${String(remaining).padStart(2, '0')}s`;
+        }
+
+        function startTimer() {
+            stopTimer();
+            if (activeSlides.length === 0) return;
+
+            timerInterval = setInterval(() => {
+                if (isPaused) return;
+                const currentItem = activeSlides[currentSlideIndex];
+                if (!currentItem) return;
+                const duration = Number(currentItem.duration) || 60;
+
+                elapsedSeconds++;
+                updateProgressUI(duration);
+
+                if (elapsedSeconds >= duration) {
+                    nextSlide();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function nextSlide() {
+            if (activeSlides.length === 0) return;
+            currentSlideIndex = (currentSlideIndex + 1) % activeSlides.length;
+            renderActiveSlide(currentSlideIndex);
+        }
+
+        function prevSlide() {
+            if (activeSlides.length === 0) return;
+            currentSlideIndex = (currentSlideIndex - 1 + activeSlides.length) % activeSlides.length;
+            renderActiveSlide(currentSlideIndex);
+        }
+
+        // ============================================================
+        // RENDERIZAÇÃO DA LISTA NO PAINEL ADMIN
+        // ============================================================
+        function getTypeBadge(type) {
+            switch (type) {
+                case 'site': return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">🌐 Site</span>';
+                case 'image': return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">🖼️ Imagem</span>';
+                case 'video': return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">🎬 Vídeo</span>';
+                case 'document': return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">📄 Documento</span>';
+                default: return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">🚂 Institucional</span>';
+            }
+        }
+
+        function renderAdminPlaylist() {
+            playlistCountBadge.textContent = `${playlist.length} ${playlist.length === 1 ? 'item' : 'itens'}`;
+
+            if (playlist.length === 0) {
+                adminPlaylistContainer.innerHTML = `
+                    <div class="p-10 text-center text-slate-400">
+                        <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-60"></i>
+                        <p class="font-medium">Nenhum item na playlist ainda.</p>
+                        <p class="text-xs mt-1">Use o formulário ao lado para adicionar seu primeiro conteúdo.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            adminPlaylistContainer.innerHTML = playlist.map((item, idx) => `
+                <div class="p-4 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${item.active === false ? 'opacity-55 bg-slate-50/70' : ''}">
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
+                        <!-- Número de Ordem -->
+                        <div class="w-8 h-8 rounded-lg ${item.active === false ? 'bg-slate-200 text-slate-500' : 'bg-vli-blue text-white'} font-bold text-sm flex items-center justify-center shrink-0">
+                            ${idx + 1}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <h3 class="font-bold text-slate-800 truncate">${esc(item.title)}</h3>
+                                ${getTypeBadge(item.type)}
+                                <span class="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                                    ⏱️ ${Number(item.duration)}s
+                                </span>
+                                ${item.active === false ? '<span class="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">Desativado</span>' : ''}
+                            </div>
+                            <p class="text-xs text-slate-500 truncate">
+                                ${item.type === 'welcome' ? esc(item.message || 'Slide Institucional VLI') : esc(item.url)}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Ações -->
+                    <div class="flex items-center gap-1.5 shrink-0 justify-end">
+                        <button data-action="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Subir" class="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none text-slate-600 cursor-pointer">
+                            <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                        </button>
+                        <button data-action="down" data-id="${item.id}" ${idx === playlist.length - 1 ? 'disabled' : ''} title="Descer" class="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none text-slate-600 cursor-pointer">
+                            <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                        </button>
+                        <button data-action="toggle" data-id="${item.id}" title="${item.active === false ? 'Ativar' : 'Desativar'}" class="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer">
+                            <i data-lucide="${item.active === false ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
+                        </button>
+                        <button data-action="edit" data-id="${item.id}" title="Editar" class="p-2 rounded-lg border border-slate-200 hover:bg-blue-50 text-vli-blue cursor-pointer">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button data-action="delete" data-id="${item.id}" title="Excluir" class="p-2 rounded-lg border border-slate-200 hover:bg-red-50 text-red-600 cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // Se a sessão expirar (ex.: servidor reiniciado), volta para a TV e pede a senha de novo
+        function handleAuthError(err) {
+            if (err.status === 401) {
+                isAdminAuthenticated = false;
+                adminPanel.classList.add('hidden');
+                adminPanel.classList.remove('flex');
+                showToast('Sessão expirada. Entre novamente.', 'error');
+                return true;
+            }
+            return false;
+        }
+
+        // ============================================================
+        // EVENTOS DE AÇÃO NA LISTA DO ADMIN
+        // ============================================================
+        adminPlaylistContainer.addEventListener('click', async (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const action = btn.dataset.action;
+            const id = Number(btn.dataset.id);
+            const item = playlist.find(i => i.id === id);
+            if (!item) return;
+
+            if (action === 'edit') {
+                editItemId.value = item.id;
+                itemTitle.value = item.title;
+                itemType.value = item.type;
+                itemDuration.value = item.duration;
+                itemUrl.value = item.url || '';
+                itemMessage.value = item.message || '';
+                updateFormFieldsVisibility();
+                formTitle.innerHTML = '<i data-lucide="pencil" class="w-5 h-5 text-vli-orange"></i> Editando Conteúdo';
+                btnSaveText.textContent = 'Salvar Alterações';
+                btnCancelEdit.classList.remove('hidden');
+                lucide.createIcons();
+                itemTitle.focus();
+                return;
+            }
+
+            try {
+                if (action === 'delete') {
+                    if (!confirm(`Excluir "${item.title}" da playlist? Esta ação não pode ser desfeita.`)) return;
+                    await api(`/api/playlist/${id}`, { method: 'DELETE' });
+                    if (String(editItemId.value) === String(id)) resetForm();
+                    showToast('Item removido da playlist.');
+                } else if (action === 'toggle') {
+                    const updated = await api(`/api/playlist/${id}/toggle`, { method: 'POST' });
+                    showToast(updated.active ? 'Item ativado na TV.' : 'Item pausado na TV.', 'info');
+                } else if (action === 'up' || action === 'down') {
+                    await api(`/api/playlist/${id}/move`, {
+                        method: 'POST',
+                        body: JSON.stringify({ direction: action }),
+                    });
+                }
+                await loadPlaylist(true);
+            } catch (err) {
+                if (!handleAuthError(err)) showToast(err.message || 'Erro ao executar ação.', 'error');
+            }
+        });
+
+        // ============================================================
+        // FORMULÁRIO ADICIONAR / EDITAR ITEM
+        // ============================================================
+        function updateFormFieldsVisibility() {
+            const type = itemType.value;
+            if (type === 'welcome') {
+                urlFieldGroup.classList.add('hidden');
+                itemUrl.removeAttribute('required');
+                messageFieldGroup.classList.remove('hidden');
+            } else {
+                urlFieldGroup.classList.remove('hidden');
+                itemUrl.setAttribute('required', 'required');
+                messageFieldGroup.classList.add('hidden');
+                if (type === 'video') {
+                    urlHint.textContent = 'Suporta links do YouTube ou arquivos diretos .mp4 / .webm';
+                } else if (type === 'image') {
+                    urlHint.textContent = 'Cole a URL direta de uma imagem (.png, .jpg, .webp)';
+                } else if (type === 'document') {
+                    urlHint.textContent = 'Cole a URL de um PDF público ou link embed do Google Slides/Docs';
+                } else {
+                    urlHint.textContent = 'Cole o link completo do site começando com https://';
+                }
+            }
+        }
+
+        itemType.addEventListener('change', updateFormFieldsVisibility);
+
+        function resetForm() {
+            formItem.reset();
+            editItemId.value = '';
+            itemDuration.value = 60;
+            formTitle.innerHTML = '<i data-lucide="plus-circle" class="w-5 h-5 text-vli-orange"></i> Adicionar Novo Conteúdo';
+            btnSaveText.textContent = 'Adicionar à Playlist';
+            btnCancelEdit.classList.add('hidden');
+            updateFormFieldsVisibility();
+            lucide.createIcons();
+        }
+
+        btnCancelEdit.addEventListener('click', resetForm);
+
+        formItem.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                title: itemTitle.value.trim(),
+                type: itemType.value,
+                duration: Math.max(5, Number(itemDuration.value) || 60),
+                url: itemType.value === 'welcome' ? '' : itemUrl.value.trim(),
+                message: itemMessage.value.trim(),
+            };
+
+            const id = editItemId.value;
+
+            try {
+                if (id) {
+                    await api(`/api/playlist/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+                    showToast('Conteúdo atualizado com sucesso!');
+                } else {
+                    await api('/api/playlist', { method: 'POST', body: JSON.stringify(data) });
+                    showToast('Novo conteúdo adicionado à TV!');
+                }
+                resetForm();
+                await loadPlaylist(true);
+            } catch (err) {
+                console.error('Erro ao salvar item:', err);
+                if (!handleAuthError(err)) showToast(err.message || 'Erro ao salvar. Tente novamente.', 'error');
+            }
+        });
+
+        // ============================================================
+        // CONTROLES DA TV E AUTENTICAÇÃO ADMIN (validada no servidor)
+        // ============================================================
+        function showAdminPanel() {
+            adminPanel.classList.remove('hidden');
+            adminPanel.classList.add('flex');
+        }
+
+        function openAdminOrModal() {
+            if (isAdminAuthenticated) {
+                showAdminPanel();
+            } else {
+                inputPassword.value = '';
+                passwordError.classList.add('hidden');
+                modalPassword.classList.remove('hidden');
+                modalPassword.classList.add('flex');
+                setTimeout(() => inputPassword.focus(), 100);
+            }
+        }
+
+        function closePasswordModal() {
+            modalPassword.classList.add('hidden');
+            modalPassword.classList.remove('flex');
+        }
+
+        document.getElementById('btn-open-admin').addEventListener('click', openAdminOrModal);
+        document.getElementById('btn-fab-admin').addEventListener('click', openAdminOrModal);
+        document.getElementById('btn-close-password').addEventListener('click', closePasswordModal);
+        document.getElementById('btn-cancel-password').addEventListener('click', closePasswordModal);
+
+        formPassword.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await api('/api/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ password: inputPassword.value }),
+                });
+                isAdminAuthenticated = true;
+                closePasswordModal();
+                showAdminPanel();
+                showToast('Acesso liberado!', 'success');
+            } catch (_) {
+                passwordError.classList.remove('hidden');
+                inputPassword.select();
+            }
+        });
+
+        document.getElementById('btn-back-to-tv').addEventListener('click', () => {
+            adminPanel.classList.add('hidden');
+            adminPanel.classList.remove('flex');
+        });
+
+        document.getElementById('btn-logout-admin').addEventListener('click', async () => {
+            try { await api('/api/logout', { method: 'POST' }); } catch (_) { /* ignora */ }
+            isAdminAuthenticated = false;
+            adminPanel.classList.add('hidden');
+            adminPanel.classList.remove('flex');
+            showToast('Painel bloqueado.', 'info');
+        });
+
+        // Controles de reprodução da TV
+        document.getElementById('btn-next').addEventListener('click', nextSlide);
+        document.getElementById('btn-prev').addEventListener('click', prevSlide);
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+            isPaused = !isPaused;
+            // O Lucide troca o <i> por um <svg>; recria o ícone dentro do botão
+            const btn = document.getElementById('btn-play-pause');
+            btn.innerHTML = `<i id="icon-play-pause" data-lucide="${isPaused ? 'play' : 'pause'}" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+            showToast(isPaused ? 'Apresentação pausada' : 'Apresentação retomada', 'info');
+        });
+
+        // Fullscreen nativo
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+
+        // Inicializa o sistema
+        async function init() {
+            updateFormFieldsVisibility();
+            try {
+                const s = await api('/api/session');
+                isAdminAuthenticated = !!s.is_admin;
+            } catch (_) { /* segue sem sessão */ }
+            await loadPlaylist(true);
+            setInterval(pollChanges, POLL_INTERVAL_MS);
+        }
+        init();
+    </script>
+    {% endraw %}
+</body>
+</html>
