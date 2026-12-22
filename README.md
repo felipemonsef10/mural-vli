@@ -18,6 +18,8 @@ O banco `mural.db` é criado sozinho na primeira execução, já com 3 itens de 
 | `VLI_ADMIN_PASSWORD` | `@123` | Senha do painel Admin |
 | `VLI_SECRET_KEY` | (fixa) | Chave da sessão — troque em produção |
 | `VLI_DB_PATH` | `mural.db` | Caminho do banco SQLite |
+| `VLI_UPLOAD_DIR` | `uploads/` | Pasta onde ficam os arquivos enviados |
+| `VLI_MAX_UPLOAD_MB` | `500` | Tamanho máximo de cada arquivo enviado |
 | `PORT` | `5000` | Porta do servidor |
 
 ## Estrutura
@@ -38,5 +40,13 @@ requirements.txt
 | POST | `/api/playlist/<id>/toggle` | sim |
 | POST | `/api/playlist/<id>/move` (`{"direction":"up"\|"down"}`) | sim |
 | DELETE | `/api/playlist/<id>` | sim |
+| POST | `/api/upload` (multipart, campo `file`) | sim |
+| GET | `/uploads/<arquivo>` | não |
+
+## Upload de arquivos
+No painel Admin, além de colar uma URL, dá para enviar um arquivo do computador (clique ou arraste).
+Formatos aceitos: imagens (png, jpg, jpeg, gif, webp, bmp), vídeos (mp4, webm, ogg/ogv, mov, m4v) e PDF.
+O tipo de mídia é preenchido automaticamente. Os arquivos ficam em `uploads/` e são apagados
+quando o item que os usa é excluído ou trocado por outra URL.
 
 A TV consulta `/api/version` a cada 10 s e só recarrega quando algo mudou no banco.

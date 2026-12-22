@@ -339,8 +339,8 @@
                                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm bg-white transition-all"
                                     >
                                         <option value="site">🌐 Site (URL)</option>
-                                        <option value="image">🖼️ Imagem (URL)</option>
-                                        <option value="video">🎬 Vídeo (MP4 / YouTube)</option>
+                                        <option value="image">🖼️ Imagem (URL ou arquivo)</option>
+                                        <option value="video">🎬 Vídeo (arquivo / MP4 / YouTube)</option>
                                         <option value="document">📄 Documento (PDF / Google Docs)</option>
                                         <option value="welcome">🚂 Slide Institucional VLI</option>
                                     </select>
@@ -367,14 +367,37 @@
                                     URL do Conteúdo *
                                 </label>
                                 <input
-                                    type="url"
+                                    type="text"
                                     id="item-url"
-                                    placeholder="https://..."
+                                    placeholder="https://... ou envie um arquivo abaixo"
                                     class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-vli-blue focus:ring-2 focus:ring-vli-blue/20 outline-none text-sm transition-all"
                                 >
                                 <p id="url-hint" class="text-xs text-slate-500 mt-1.5">
                                     Cole o link completo começando com https://
                                 </p>
+
+                                <!-- Upload de arquivo (imagem, vídeo, PDF) -->
+                                <div id="upload-group" class="mt-3">
+                                    <div class="flex items-center gap-3 text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
+                                        <span class="h-px flex-1 bg-slate-200"></span>ou<span class="h-px flex-1 bg-slate-200"></span>
+                                    </div>
+                                    <input type="file" id="item-file" class="hidden"
+                                           accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,video/mp4,video/webm,video/ogg,video/quicktime,.m4v,.ogv,application/pdf">
+                                    <label for="item-file" id="upload-dropzone" class="flex flex-col items-center justify-center gap-1.5 w-full px-4 py-5 rounded-xl border-2 border-dashed border-slate-300 hover:border-vli-blue hover:bg-vli-light/40 text-slate-600 text-sm cursor-pointer transition-colors text-center">
+                                        <i data-lucide="upload-cloud" class="w-6 h-6 text-vli-blue"></i>
+                                        <span class="font-semibold">Enviar arquivo do computador</span>
+                                        <span class="text-xs text-slate-500">Imagem, vídeo ou PDF • clique ou arraste aqui</span>
+                                    </label>
+                                    <div id="upload-progress" class="hidden mt-2">
+                                        <div class="flex justify-between text-xs text-slate-600 mb-1">
+                                            <span id="upload-filename" class="truncate pr-2"></span>
+                                            <span id="upload-percent" class="font-mono">0%</span>
+                                        </div>
+                                        <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
+                                            <div id="upload-bar" class="h-full bg-vli-orange transition-all" style="width:0%"></div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- Opção de descrição para Slide Institucional -->
@@ -489,6 +512,14 @@
         const formTitle = document.getElementById('form-title');
         const btnSaveText = document.getElementById('btn-save-text');
         const btnCancelEdit = document.getElementById('btn-cancel-edit');
+        const itemFile = document.getElementById('item-file');
+        const uploadDropzone = document.getElementById('upload-dropzone');
+        const uploadProgress = document.getElementById('upload-progress');
+        const uploadFilename = document.getElementById('upload-filename');
+        const uploadPercent = document.getElementById('upload-percent');
+        const uploadBar = document.getElementById('upload-bar');
+        const btnSaveItem = document.getElementById('btn-save-item');
+        let isUploading = false;
         const adminPlaylistContainer = document.getElementById('admin-playlist-container');
         const playlistCountBadge = document.getElementById('playlist-count-badge');
 
@@ -676,6 +707,15 @@
                                 ${dateStr}
                             </div>
                         </div>
+                    </div>
+                `;
+            }
+
+            // Arquivos enviados aparecem como /uploads/<arquivo>
+            if (item.type === 'document' && /\.pdf$/i.test(item.url)) {
+                return `
+                    <div class="w-full h-full bg-white">
+                        <iframe src="${esc(item.url + '#toolbar=0&navpanes=0&view=Fit')}" class="w-full h-full border-0 bg-white" allow="fullscreen"></iframe>
                     </div>
                 `;
             }
@@ -933,11 +973,11 @@
                 itemUrl.setAttribute('required', 'required');
                 messageFieldGroup.classList.add('hidden');
                 if (type === 'video') {
-                    urlHint.textContent = 'Suporta links do YouTube ou arquivos diretos .mp4 / .webm';
+                    urlHint.textContent = 'Link do YouTube, URL direta .mp4 / .webm, ou envie o vídeo abaixo';
                 } else if (type === 'image') {
-                    urlHint.textContent = 'Cole a URL direta de uma imagem (.png, .jpg, .webp)';
+                    urlHint.textContent = 'URL direta de uma imagem (.png, .jpg, .webp) ou envie o arquivo abaixo';
                 } else if (type === 'document') {
-                    urlHint.textContent = 'Cole a URL de um PDF público ou link embed do Google Slides/Docs';
+                    urlHint.textContent = 'URL de um PDF público, link embed do Google Slides/Docs, ou envie o PDF abaixo';
                 } else {
                     urlHint.textContent = 'Cole o link completo do site começando com https://';
                 }
@@ -946,10 +986,84 @@
 
         itemType.addEventListener('change', updateFormFieldsVisibility);
 
+        // ============================================================
+        // UPLOAD DE ARQUIVO (com barra de progresso)
+        // ============================================================
+        function setUploading(state) {
+            isUploading = state;
+            btnSaveItem.disabled = state;
+            btnSaveItem.classList.toggle('opacity-60', state);
+            btnSaveItem.classList.toggle('pointer-events-none', state);
+        }
+
+        function uploadFile(file) {
+            if (!file || isUploading) return;
+            const form = new FormData();
+            form.append('file', file);
+
+            uploadFilename.textContent = file.name;
+            uploadPercent.textContent = '0%';
+            uploadBar.style.width = '0%';
+            uploadProgress.classList.remove('hidden');
+            setUploading(true);
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/upload');
+            xhr.withCredentials = true;
+            xhr.upload.onprogress = (e) => {
+                if (!e.lengthComputable) return;
+                const pct = Math.round((e.loaded / e.total) * 100);
+                uploadPercent.textContent = `${pct}%`;
+                uploadBar.style.width = `${pct}%`;
+            };
+            xhr.onload = () => {
+                setUploading(false);
+                itemFile.value = '';
+                let data = null;
+                try { data = JSON.parse(xhr.responseText); } catch (_) { /* sem corpo */ }
+                if (xhr.status >= 200 && xhr.status < 300 && data) {
+                    itemType.value = data.type;
+                    updateFormFieldsVisibility();
+                    itemUrl.value = data.url;
+                    if (!itemTitle.value.trim()) {
+                        itemTitle.value = data.filename.replace(/\.[^.]+$/, '');
+                    }
+                    uploadPercent.textContent = 'Concluído';
+                    showToast('Arquivo enviado! Clique em salvar para adicionar à playlist.');
+                } else {
+                    uploadProgress.classList.add('hidden');
+                    const err = new Error((data && data.error) || `Erro ${xhr.status}`);
+                    err.status = xhr.status;
+                    if (!handleAuthError(err)) showToast(err.message, 'error');
+                }
+            };
+            xhr.onerror = () => {
+                setUploading(false);
+                itemFile.value = '';
+                uploadProgress.classList.add('hidden');
+                showToast('Falha no envio do arquivo. Verifique a conexão.', 'error');
+            };
+            xhr.send(form);
+        }
+
+        itemFile.addEventListener('change', () => uploadFile(itemFile.files[0]));
+
+        // Arrastar e soltar
+        ['dragenter', 'dragover'].forEach(evt => uploadDropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.add('border-vli-blue', 'bg-vli-light/40');
+        }));
+        ['dragleave', 'drop'].forEach(evt => uploadDropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.remove('border-vli-blue', 'bg-vli-light/40');
+        }));
+        uploadDropzone.addEventListener('drop', (e) => uploadFile(e.dataTransfer.files[0]));
+
         function resetForm() {
             formItem.reset();
             editItemId.value = '';
             itemDuration.value = 60;
+            uploadProgress.classList.add('hidden');
             formTitle.innerHTML = '<i data-lucide="plus-circle" class="w-5 h-5 text-vli-orange"></i> Adicionar Novo Conteúdo';
             btnSaveText.textContent = 'Adicionar à Playlist';
             btnCancelEdit.classList.add('hidden');
@@ -961,6 +1075,10 @@
 
         formItem.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (isUploading) {
+                showToast('Aguarde o envio do arquivo terminar.', 'info');
+                return;
+            }
             const data = {
                 title: itemTitle.value.trim(),
                 type: itemType.value,

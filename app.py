@@ -12,20 +12,36 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import sqlite3
+import uuid
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import Flask, g, jsonify, render_template, request, session
+from flask import Flask, abort, g, jsonify, render_template, request, send_from_directory, session
+from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.utils import secure_filename
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("VLI_DB_PATH", os.path.join(BASE_DIR, "mural.db"))
 ADMIN_PASSWORD = os.environ.get("VLI_ADMIN_PASSWORD", "@123")
+UPLOAD_DIR = os.environ.get("VLI_UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
+MAX_UPLOAD_MB = int(os.environ.get("VLI_MAX_UPLOAD_MB", 50))
+UPLOAD_URL_PREFIX = "/uploads/"
+
+# Extensões aceitas no upload -> tipo de mídia na playlist.
+# SVG e HTML ficam de fora de propósito: podem carregar scripts e são servidos pelo mesmo domínio.
+UPLOAD_EXTENSIONS = {
+    "png": "image", "jpg": "image", "jpeg": "image", "gif": "image", "webp": "image", "bmp": "image",
+    "mp4": "video", "webm": "video", "ogg": "video", "ogv": "video", "mov": "video", "m4v": "video",
+    "pdf": "document",
+}
 
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("VLI_SECRET_KEY", "troque-esta-chave-em-producao")
 app.config["JSON_AS_ASCII"] = False
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 VALID_TYPES = {"site", "image", "video", "document", "welcome"}
 
@@ -136,7 +152,19 @@ def fetch_playlist(db):
 # ============================================================
 # VALIDAÇÃO
 # ============================================================
+def uploaded_filename(url):
+    """Se a URL aponta para um arquivo enviado ao servidor, retorna o nome do arquivo."""
+    if not url.startswith(UPLOAD_URL_PREFIX):
+        return None
+    name = url[len(UPLOAD_URL_PREFIX):]
+    if not name or name != secure_filename(name):
+        return None
+    return name
+
+
 def is_safe_url(url):
+    if uploaded_filename(url):
+        return os.path.isfile(os.path.join(UPLOAD_DIR, uploaded_filename(url)))
     try:
         parsed = urlparse(url)
         return parsed.scheme in ("http", "https") and bool(parsed.netloc)
@@ -170,7 +198,7 @@ def validate_payload(data):
         if not url:
             return None, "A URL é obrigatória para este tipo de mídia."
         if not is_safe_url(url):
-            return None, "A URL deve começar com http:// ou https://"
+            return None, "A URL deve começar com http:// ou https:// (ou ser um arquivo enviado)"
     if len(message) > 1000:
         return None, "A mensagem deve ter no máximo 1000 caracteres."
 
@@ -218,6 +246,60 @@ def index():
 
 
 # ============================================================
+# UPLOAD DE ARQUIVOS (imagem, vídeo, PDF)
+# ============================================================
+def delete_upload_if_unused(db, url):
+    """Apaga o arquivo enviado se nenhum item da playlist usa mais essa URL."""
+    name = uploaded_filename(url or "")
+    if not name:
+        return
+    in_use = db.execute("SELECT 1 FROM playlist WHERE url = ? LIMIT 1", (url,)).fetchone()
+    if in_use:
+        return
+    try:
+        os.remove(os.path.join(UPLOAD_DIR, name))
+    except OSError:
+        pass
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def too_large(_exc):
+    return jsonify({"error": f"Arquivo muito grande. Limite: {MAX_UPLOAD_MB} MB."}), 413
+
+
+@app.post("/api/upload")
+@admin_required
+def upload_file():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "Nenhum arquivo enviado."}), 400
+
+    original = file.filename
+    ext = original.rsplit(".", 1)[-1].lower() if "." in original else ""
+    media_type = UPLOAD_EXTENSIONS.get(ext)
+    if not media_type:
+        allowed = ", ".join(sorted(UPLOAD_EXTENSIONS))
+        return jsonify({"error": f"Formato não suportado. Use: {allowed}."}), 400
+
+    name = f"{uuid.uuid4().hex}.{ext}"
+    file.save(os.path.join(UPLOAD_DIR, name))
+    return jsonify({
+        "url": UPLOAD_URL_PREFIX + name,
+        "type": media_type,
+        "filename": original,
+    }), 201
+
+
+@app.get("/uploads/<path:name>")
+def serve_upload(name):
+    if name != secure_filename(name):
+        abort(404)
+    response = send_from_directory(UPLOAD_DIR, name, max_age=3600)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+# ============================================================
 # API DA PLAYLIST
 # ============================================================
 @app.get("/api/playlist")
@@ -259,6 +341,7 @@ def update_item(item_id):
         return jsonify({"error": error}), 400
 
     db = get_db()
+    old = db.execute("SELECT url FROM playlist WHERE id = ?", (item_id,)).fetchone()
     cur = db.execute(
         "UPDATE playlist SET title = ?, type = ?, url = ?, message = ?, duration = ?, "
         "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
@@ -268,6 +351,8 @@ def update_item(item_id):
         return jsonify({"error": "Item não encontrado."}), 404
     bump_version(db)
     db.commit()
+    if old and old["url"] != clean["url"]:
+        delete_upload_if_unused(db, old["url"])
     row = db.execute("SELECT * FROM playlist WHERE id = ?", (item_id,)).fetchone()
     return jsonify(row_to_dict(row))
 
@@ -316,11 +401,14 @@ def move_item(item_id):
 @admin_required
 def delete_item(item_id):
     db = get_db()
+    old = db.execute("SELECT url FROM playlist WHERE id = ?", (item_id,)).fetchone()
     cur = db.execute("DELETE FROM playlist WHERE id = ?", (item_id,))
     if cur.rowcount == 0:
         return jsonify({"error": "Item não encontrado."}), 404
     bump_version(db)
     db.commit()
+    if old:
+        delete_upload_if_unused(db, old["url"])
     return jsonify({"ok": True})
 
 
